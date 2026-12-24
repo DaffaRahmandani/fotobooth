@@ -17,7 +17,6 @@ const TEMPLATES = [
 
 const LAYOUTS = [
   ['4cut', 'Classic 4-Cut'], ['3cut', 'Mini 3-Cut'], ['grid2x2', 'Grid 2×2'],
-  ['polaroid', 'Polaroid Duo'], ['reel', 'Film Reel'],
 ];
 // 35mm cocok untuk semua layout; frame lain sesuai jumlah & susunan kotaknya
 const fits = (t, id) =>
@@ -379,8 +378,16 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex justify-center bg-[#FFF8F7] text-[#26181A]" style={{ fontFamily: '"Bricolage Grotesque", sans-serif' }}>
+      <style>{`
+        #root { width: 100%; max-width: none; margin: 0; padding: 0; border: 0; text-align: left; }
+        body { margin: 0; background: #FFF8F7; }
+        .booth h1, .booth h2 { color: #26181A; margin: 0; line-height: 1.3; letter-spacing: 0; }
+        .booth h2 { margin-bottom: 8px; }
+        .booth button { cursor: pointer; }
+        .booth button:disabled { cursor: not-allowed; }
+      `}</style>
       {flash && <div className="fixed inset-0 bg-white z-50 pointer-events-none" />}
-      <div className="w-full max-w-[440px] min-h-screen flex flex-col">
+      <div className="booth w-full max-w-[440px] min-h-screen flex flex-col">
         <header className="sticky top-0 z-30 bg-[#FFF8F7] px-4 py-3 flex items-center justify-between border-b border-[#FCE2E5]">
           <div className="flex items-center gap-3">
             <button onClick={() => setView(view === 'editor' ? 'camera' : 'editor')} className="w-9 h-9 rounded-full border border-[#E0BEC3] bg-white">←</button>
@@ -404,7 +411,7 @@ export default function App() {
               <button onClick={() => setCaptureMode('manual')} className={pill(captureMode === 'manual')}>Manual (per Slot)</button>
               <button onClick={() => setCaptureMode('auto')} className={pill(captureMode === 'auto')}>Otomatis (Burst)</button>
             </div>
-            <div className="relative w-full aspect-[3/4] rounded-[18px] overflow-hidden bg-[#26181A]">
+            <div className="relative w-full aspect-[3/4] max-h-[52vh] rounded-[18px] overflow-hidden bg-[#26181A]">
               <video ref={videoRef} autoPlay playsInline muted className={`w-full h-full object-cover ${mirrored ? '-scale-x-100' : ''}`} />
               <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-white/90 px-3.5 py-1.5 rounded-full text-[11px] font-semibold text-[#9F0045] whitespace-nowrap">
                 Slot #{selectedSlot + 1} • {POSE_PROMPTS[selectedSlot % POSE_PROMPTS.length]}
@@ -433,7 +440,7 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <div className="mt-auto flex flex-col gap-2">
+            <div className="mt-auto sticky bottom-0 bg-[#FFF8F7] py-2 flex flex-col gap-2">
               {captureMode === 'manual' ? (
                 <button onClick={handleManualSnap} disabled={isCapturing} className={MAIN_BTN}>
                   📸 {photos[selectedSlot] ? 'Retake' : 'Jepret'} Foto Slot #{selectedSlot + 1}
@@ -460,27 +467,28 @@ export default function App() {
                 <span>{currentTheme.label}</span>
               </div>
               <canvas ref={previewCanvasRef} className="max-h-[420px] max-w-full w-auto rounded-[14px] shadow-md" />
+              <button onClick={() => setView('camera')} className={MAIN_BTN}>📷 Ambil atau upload foto ({filledCount}/{neededCount})</button>
             </div>
 
               <div>
-                <h2 className="text-[14px] font-bold mb-2">Layout Susunan</h2>
-                <div className="flex gap-2 overflow-x-auto pb-1">
+                <h2 className="text-[14px] font-bold mb-2">1. Pilih susunan</h2>
+                <div className="grid grid-cols-3 gap-2">
                   {LAYOUTS.map(([id, name]) => (
-                    <button key={id} onClick={() => { setLayout(id); setSelectedSlot(0); if (!fits(currentTheme, id)) setThemeId(TEMPLATES.find((t) => fits(t, id)).id); }} className={`shrink-0 ${pill(layout === id)}`}>{name}</button>
+                    <button key={id} onClick={() => { setLayout(id); setSelectedSlot(0); if (!fits(currentTheme, id)) setThemeId(TEMPLATES.find((t) => fits(t, id)).id); }} className={`${pill(layout === id)} py-2.5`}>{name}</button>
                   ))}
                 </div>
               </div>
 
             <div>
               <div className="flex justify-between mb-2">
-                <h2 className="text-[14px] font-bold">Pilihan Template</h2>
+                <h2 className="text-[14px] font-bold">2. Pilih template</h2>
                 <span className="text-[11px] text-[#594045]">{TEMPLATES.filter((t) => fits(t, layout)).length} tema siap pakai</span>
               </div>
               <div className="grid grid-cols-3 gap-2.5">
                 {TEMPLATES.filter((t) => fits(t, layout)).map((tpl) => (
                   <button key={tpl.id} onClick={() => { setThemeId(tpl.id); setSelectedSlot(0); }} className={`p-1.5 rounded-[14px] bg-white border-2 flex flex-col items-center gap-1.5 ${themeId === tpl.id ? 'border-[#9F0045]' : 'border-[#E0BEC3]'}`}>
-                    <div className="w-full h-[54px] rounded-[8px] border border-[#E0BEC3] flex items-center justify-center text-[10px] font-bold overflow-hidden px-1" style={{ backgroundColor: tpl.bg, color: tpl.text }}>
-                      {tpl.topTag}
+                    <div className="w-full h-[96px] rounded-[8px] flex items-center justify-center text-[11px] font-bold overflow-hidden" style={{ backgroundColor: tpl.bg, color: tpl.text }}>
+                      {tpl.src ? <img src={tpl.src} alt="" loading="lazy" className="w-full h-full object-contain" /> : tpl.topTag}
                     </div>
                     <span className="text-[11px] font-semibold">{tpl.name}</span>
                   </button>
@@ -515,9 +523,9 @@ export default function App() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <button onClick={() => download(buildStripCanvas, 'duaframe-strip')} className="py-3 rounded-full border border-[#E0BEC3] bg-white text-xs font-bold">↓ Strip PNG</button>
-              <button onClick={() => download(build4RCanvas, 'duaframe-4R-double')} disabled={!canUse4R} className="py-3 rounded-full bg-[#9F0045] text-white text-xs font-bold disabled:opacity-40">⊞ Grid 4R (2×)</button>
+            <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-[#FFF8F7] border-t border-[#FCE2E5] grid grid-cols-2 gap-2.5">
+              <button onClick={() => download(buildStripCanvas, 'duaframe-strip')} className="py-3 rounded-full border border-[#E0BEC3] bg-white text-xs font-bold">↓ Download strip</button>
+              <button onClick={() => download(build4RCanvas, 'duaframe-4R-double')} disabled={!canUse4R} className="py-3 rounded-full bg-[#9F0045] text-white text-xs font-bold disabled:opacity-40">↓ Cetak 4R (2 strip)</button>
             </div>
           </main>
         )}
