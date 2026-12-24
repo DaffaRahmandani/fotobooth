@@ -4,17 +4,23 @@ const png = (folder, file, name, count) => ({
   count, topTag: 'PNG', bg: '#FFF0F1', text: '#9F0045',
 });
 
-export const PNG_FRAMES = [
-  png('frame_1x3', 'frame1.png', 'Hollywood Mini', 3),
-  png('frame_1x3', 'frame2.png', 'Kamera Mini', 3),
-  png('frame_1x3', 'frame3.png', 'Cowgirl Mini', 3),
-  png('frame_1x4', 'frame1.png', 'Hollywood Night', 4),
-  png('frame_1x4', 'frame2.png', 'Kamera Nostalgia', 4),
-  png('frame_1x4', 'frame3.png', 'Cowgirl Dump', 4),
-  png('frame_2x2', 'frame1.png', 'Hollywood Kotak', 4),
-  png('frame_2x2', 'frame2.png', 'Kamera Kenangan', 4),
-  png('frame_2x2', 'frame3.png', 'Cowgirl Kotak', 4),
-];
+// Taruh frame1.png s/d frame12.png di tiap folder. Yang belum ada otomatis disembunyikan.
+// Ganti nama di sini sesuai gambarmu (urutannya frame1, frame2, dst).
+const NAMA = {
+  frame_1x3: ['Hollywood Mini', 'Kamera Mini', 'Cowgirl Mini', 'Classical Music'],
+  frame_1x4: ['Hollywood Night', 'Kamera Nostalgia', 'Cowgirl Dump','Classical Music'],
+  frame_2x2: ['Hollywood Kotak', 'Kamera Kenangan', 'Cowgirl Kotak','Classical Music'],
+};
+const KOTAK = { frame_1x3: 3, frame_1x4: 4, frame_2x2: 4 };
+const MAKS = 12;
+
+
+export const PNG_FRAMES = Object.keys(KOTAK).flatMap((folder) =>
+  Array.from({ length: MAKS }, (_, i) => {
+    const file = `frame${i + 1}.png`;
+    const frame = png(folder, file, NAMA[folder][i] || `Koleksi ${i + 1}`, KOTAK[folder]);
+    return frame;
+  }));
 
 // Cari area transparan yang tidak menyentuh tepi gambar
 function findHoles(img, count) {
@@ -58,6 +64,15 @@ function findHoles(img, count) {
     .sort((a, b) => (Math.abs(a.y - b.y) > a.h / 2 ? a.y - b.y : a.x - b.x));
 }
 
+// Muat font Playfair Display miring (biasa & tebal) supaya pasti terpakai di canvas
+const link = typeof document !== 'undefined' && document.createElement('link');
+const fontSiap = !link ? null : new Promise((res) => {
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,500;1,700&display=swap';
+  link.onload = link.onerror = res;
+  document.head.appendChild(link);
+}).then(() => Promise.all([500, 700].map((b) => document.fonts.load(`italic ${b} 40px "Playfair Display"`)))).catch(() => {});
+
 const cache = {};
 const load = async (frame) => {
   const img = new Image();
@@ -66,14 +81,35 @@ const load = async (frame) => {
   return { img, holes: findHoles(img, frame.count) };
 };
 
-export async function drawPng(canvas, frame, photos, drawCover) {
+export async function drawPng(canvas, frame, photos, drawCover, info) {
   const ctx = canvas.getContext('2d');
+  await fontSiap;
   try {
     const { img, holes } = await (cache[frame.id] ||= load(frame));
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
     holes.forEach((s, i) => drawCover(ctx, photos[i], s.x, s.y, s.w, s.h, 0));
     ctx.drawImage(img, 0, 0);
+    {
+      const { width: w, height: h } = canvas;
+      const geser = info.geser / 100;
+      // Warna teks mengikuti latar: latar gelap = krem, latar terang = marun
+      const [cr, cg, cb, ca] = ctx.getImageData(Math.round(w / 2), Math.round(h * Math.min(0.97, Math.max(0.02, 0.945 + geser))), 1, 1).data;
+      const gelap = ca > 0 && cr * 0.3 + cg * 0.59 + cb * 0.11 < 140;
+      const t = { nama: 0.94, tanggal: 0.956, warna: gelap ? '#FBEFD5' : '#45090F', klasik: true };
+      ctx.fillStyle = t.warna;
+      ctx.textAlign = 'center';
+      const serif = (px, tebal = 500) => `italic ${tebal} ${Math.round(px)}px "Playfair Display", Georgia, serif`;
+      ctx.font = serif(h * 0.02, 700);
+      const tulis = (str, y) => {
+        ctx.fillText(str, w / 2, h * (y + geser), w * 0.45);
+      };
+      tulis(info.names, t.nama);
+      ctx.font = serif(h * 0.0145);
+      // Gaya klasik: "08.06.26 · 04:12" jadi "08/06/2026"
+      const m = info.date.match(/^(\d\d)\.(\d\d)\.(\d\d) ·/);
+      tulis(t.klasik && m ? `${m[1]}/${m[2]}/20${m[3]}` : info.date, t.tanggal);
+    }
     if (holes.length < frame.count) throw new Error('kotak kurang');
   } catch (e) {
     delete cache[frame.id];

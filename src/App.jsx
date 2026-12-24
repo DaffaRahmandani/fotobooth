@@ -88,6 +88,8 @@ export default function App() {
   const [flash, setFlash] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [dpiText, setDpiText] = useState('');
+  const [geser, setGeser] = useState(0); // geser teks di frame PNG (% tinggi)
+  const [missing, setMissing] = useState([]); // frame yang file-nya belum ada
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -223,7 +225,7 @@ export default function App() {
     await document.fonts.ready;
 
     if (frame?.src) {
-      await drawPng(c, frame, loaded, drawCover);
+      await drawPng(c, frame, loaded, drawCover, { names: coupleName, date: timestamp, geser });
       return c;
     }
 
@@ -329,7 +331,7 @@ export default function App() {
     text(ctx, timestamp, 42, nameY + 40, `500 22px ${mono}`);
     text(ctx, sticker, W - 42, nameY + 12, 'bold 38px sans-serif', 'right');
     return c;
-  }, [layout, themeId, currentTheme, photos, fontStyle, coupleName, timestamp, sticker, title, subtitle]);
+  }, [layout, themeId, currentTheme, photos, fontStyle, coupleName, timestamp, sticker, title, subtitle, geser]);
 
   const build4RCanvas = useCallback(async () => {
     const strip = await buildStripCanvas();
@@ -474,7 +476,7 @@ export default function App() {
                 <h2 className="text-[14px] font-bold mb-2">1. Pilih susunan</h2>
                 <div className="grid grid-cols-3 gap-2">
                   {LAYOUTS.map(([id, name]) => (
-                    <button key={id} onClick={() => { setLayout(id); setSelectedSlot(0); if (!fits(currentTheme, id)) setThemeId(TEMPLATES.find((t) => fits(t, id)).id); }} className={`${pill(layout === id)} py-2.5`}>{name}</button>
+                    <button key={id} onClick={() => { setLayout(id); setSelectedSlot(0); if (!fits(currentTheme, id)) setThemeId(TEMPLATES.find((t) => fits(t, id) && !missing.includes(t.id)).id); }} className={`${pill(layout === id)} py-2.5`}>{name}</button>
                   ))}
                 </div>
               </div>
@@ -482,13 +484,13 @@ export default function App() {
             <div>
               <div className="flex justify-between mb-2">
                 <h2 className="text-[14px] font-bold">2. Pilih template</h2>
-                <span className="text-[11px] text-[#594045]">{TEMPLATES.filter((t) => fits(t, layout)).length} tema siap pakai</span>
+                <span className="text-[11px] text-[#594045]">{TEMPLATES.filter((t) => fits(t, layout) && !missing.includes(t.id)).length} tema siap pakai</span>
               </div>
               <div className="grid grid-cols-3 gap-2.5">
-                {TEMPLATES.filter((t) => fits(t, layout)).map((tpl) => (
-                  <button key={tpl.id} onClick={() => { setThemeId(tpl.id); setSelectedSlot(0); }} className={`p-1.5 rounded-[14px] bg-white border-2 flex flex-col items-center gap-1.5 ${themeId === tpl.id ? 'border-[#9F0045]' : 'border-[#E0BEC3]'}`}>
+                {TEMPLATES.filter((t) => fits(t, layout) && !missing.includes(t.id)).map((tpl) => (
+                  <button key={tpl.id} onClick={() => { setThemeId(tpl.id); setSelectedSlot(0); setGeser(0); }} className={`p-1.5 rounded-[14px] bg-white border-2 flex flex-col items-center gap-1.5 ${themeId === tpl.id ? 'border-[#9F0045]' : 'border-[#E0BEC3]'}`}>
                     <div className="w-full h-[96px] rounded-[8px] flex items-center justify-center text-[11px] font-bold overflow-hidden" style={{ backgroundColor: tpl.bg, color: tpl.text }}>
-                      {tpl.src ? <img src={tpl.src} alt="" loading="lazy" className="w-full h-full object-contain" /> : tpl.topTag}
+                      {tpl.src ? <img src={tpl.src} alt="" onError={() => setMissing((m) => [...m, tpl.id])} className="w-full h-full object-contain" /> : tpl.topTag}
                     </div>
                     <span className="text-[11px] font-semibold">{tpl.name}</span>
                   </button>
@@ -507,6 +509,12 @@ export default function App() {
                   <input value={value} placeholder={label === 'Judul strip' ? frame?.title : ''} onChange={(e) => set(e.target.value)} className={INPUT} />
                 </label>
               ))}
+              {frame?.src && (
+                <label className="block text-[13px] font-bold">
+                  Posisi nama & tanggal (geser ke kiri untuk naik)
+                  <input type="range" min="-92" max="3" step="0.5" value={geser} onChange={(e) => setGeser(Number(e.target.value))} className="mt-2 w-full accent-[#9F0045]" />
+                </label>
+              )}
               <div className="flex flex-wrap justify-between gap-2">
                 {!frame && (
                   <div className="flex gap-1.5">
